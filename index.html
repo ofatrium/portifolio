@@ -3017,7 +3017,7 @@ select{padding-right:34px}
 "1sF6El1sMDOku9zszLBZevi3lIy9F1Cf2":"16HN3eOGmGqYoeB8cljwbxOgfxEAHPUV1"};
   window.__atriumFastSrc=function(id){
     var fast=FAST[id]||id;
-    return 'https://drive.usercontent.google.com/download?id='+encodeURIComponent(fast)+'&export=download&confirm=t';
+    return '/api/video?id='+encodeURIComponent(fast)';
   };
   var warmer=null;
   function warm(id){
@@ -3054,7 +3054,7 @@ select{padding-right:34px}
      Alta = original do Drive, Leve/Automática = versão web otimizada */
   var REV={};Object.keys(FAST).forEach(function(k){REV[FAST[k]]=k;});
   var LOW={"1u7GEsYQ9VXK1G9_bqNn82aDSy5714M54":1,"121zi8_qvW0al49Kbx38QGQaPD9Pd_IKJ":1,"1EF5lxmUE-AETPqgxdHKg9f3UVvQcSghm":1,"1sF6El1sMDOku9zszLBZevi3lIy9F1Cf2":1};
-  function driveUrl(id){return 'https://drive.usercontent.google.com/download?id='+encodeURIComponent(id)+'&export=download&confirm=t';}
+  function driveUrl(id){return '/api/video?id='+encodeURIComponent(id)';}
   var qLabels=lang==='en'?{q:'Quality',auto:'Automatic · 720p',high:'High · original',light:'Light'}:
     lang==='es'?{q:'Calidad',auto:'Automática · 720p',high:'Alta · original',light:'Ligera'}:
     {q:'Qualidade',auto:'Automática · 720p',high:'Alta · original',light:'Leve'};
