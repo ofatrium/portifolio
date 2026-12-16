@@ -2066,16 +2066,15 @@ select{padding-right:34px}
 .pf-sheet-still video{width:100%;height:100%;display:block;background:#000;object-fit:contain}
 .pf-sheet-still:fullscreen,.pf-sheet-still:-webkit-full-screen{width:100%;height:100%;background:#000;aspect-ratio:auto}
 .pf-sheet-still:fullscreen video,.pf-sheet-still:-webkit-full-screen video{width:100%;height:100%;object-fit:contain}
-.sheet-fullscreen{position:absolute;right:14px;bottom:14px;z-index:3;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:var(--cream);background:rgba(6,5,4,.52);border:1px solid var(--glass-border);cursor:pointer;-webkit-backdrop-filter:blur(12px) saturate(150%);backdrop-filter:blur(12px) saturate(150%)}
-.sheet-fullscreen:active{transform:scale(.96)}
-.sheet-quality{position:absolute;right:66px;bottom:14px;z-index:4;font-family:var(--mono,monospace)}
+.sheet-quality{position:relative;display:flex;justify-content:flex-end;padding:14px 18px 0;font-family:var(--mono,monospace)}
 .sheet-quality>button{height:44px;padding:0 14px;border-radius:999px;color:var(--cream);background:rgba(6,5,4,.52);border:1px solid var(--glass-border);cursor:pointer;font-size:12px;letter-spacing:.08em;-webkit-backdrop-filter:blur(12px) saturate(150%);backdrop-filter:blur(12px) saturate(150%)}
 .sheet-quality>button:active{transform:scale(.96)}
-.sheet-quality-menu{position:absolute;right:0;bottom:52px;display:flex;flex-direction:column;min-width:168px;padding:6px;border-radius:14px;background:rgba(10,9,8,.88);border:1px solid var(--glass-border);-webkit-backdrop-filter:blur(14px) saturate(150%);backdrop-filter:blur(14px) saturate(150%)}
+.sheet-quality-menu{position:absolute;right:18px;top:64px;z-index:5;display:flex;flex-direction:column;min-width:168px;padding:6px;border-radius:14px;background:rgba(10,9,8,.88);border:1px solid var(--glass-border);-webkit-backdrop-filter:blur(14px) saturate(150%);backdrop-filter:blur(14px) saturate(150%)}
 .sheet-quality-menu[hidden]{display:none}
 .sheet-quality-menu button{padding:10px 12px;border:0;border-radius:9px;background:none;color:var(--cream);text-align:left;cursor:pointer;font-size:13px}
 .sheet-quality-menu button:hover{background:rgba(255,255,255,.08)}
 .sheet-quality-menu button[aria-checked="true"]{color:var(--gold-soft,#e8c98a)}
+.pf-sheet-body .pf-sheet-close{position:static;float:right;margin:0 0 10px 14px}
 .pf-sheet-video{border:0;border-top:1px solid var(--line);padding:18px 0 0;margin-top:26px;background:none}
 .price-note{display:block;margin-top:10px;font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
 </style>
@@ -2320,13 +2319,12 @@ select{padding-right:34px}
     <!-- folha de detalhe da peça: abre ao tocar/clicar num card,
          com o player do vídeo real (/api/video?id=<Drive ID>). -->
     <dialog class="pf-sheet" id="pfSheet" aria-labelledby="pfSheetTitle">
-      <button class="pf-sheet-close glass" type="button" id="pfSheetClose" aria-label="Close piece details">✕</button>
       <div class="pf-sheet-still">
         <video id="pfSheetVideo" controls preload="auto" playsinline></video>
-        <button class="sheet-fullscreen glass" type="button" data-fullscreen-for="pfSheetVideo" aria-label="Tela cheia"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
         <span class="pf-seal glass" id="pfSheetSeal" hidden></span>
       </div>
       <div class="pf-sheet-body">
+        <button class="pf-sheet-close glass" type="button" id="pfSheetClose" aria-label="Close piece details">✕</button>
         <span class="pf-brand" id="pfSheetBrand"></span>
         <h3 id="pfSheetTitle"></h3>
         <p class="pf-sheet-meta" id="pfSheetMeta"></p>
@@ -3181,14 +3179,12 @@ select{padding-right:34px}
     });
   });
   var lang=(document.documentElement.lang||'pt').slice(0,2);
-  var label=lang==='en'?'Fullscreen':lang==='es'?'Pantalla completa':'Tela cheia';
-  /* tela cheia NATIVA: no iPhone quem gira é o player do próprio celular.
-     Botão chama webkitEnterFullscreen no <video>; deitar o aparelho com
-     vídeo horizontal tocando entra sozinho, como YouTube/Instagram. */
-  document.querySelectorAll('[data-fullscreen-for]').forEach(function(btn){
-    btn.setAttribute('aria-label',label);btn.title=label;
-    var video=document.getElementById(btn.getAttribute('data-fullscreen-for'));
-    if(!video)return;
+  /* tela cheia NATIVA: nenhum botão nosso sobre o vídeo; quem manda é o
+     controle nativo do <video controls>. No iPhone o botão nativo abre o
+     player do próprio celular, que gira com o aparelho. Deitar o aparelho
+     com vídeo horizontal tocando tenta entrar sozinho, mas o iOS pode
+     exigir gesto do usuário — nesse caso o botão nativo resolve. */
+  document.querySelectorAll('.pf-sheet-still video').forEach(function(video){
     var box=video.closest('.pf-sheet-still')||video.parentNode;
     var dialog=video.closest('dialog');
     var suppressAuto=false; /* saiu da tela cheia na mão: não reentra até ficar em pé de novo */
@@ -3204,6 +3200,9 @@ select{padding-right:34px}
       video.removeAttribute('playsinline');
       video.removeAttribute('webkit-playsinline');
       try{video.webkitEnterFullscreen();}catch(e){}
+      window.setTimeout(function(){
+        if(!video.webkitDisplayingFullscreen)video.setAttribute('playsinline','');
+      },800);
     }
     function enterFullscreen(){
       var p=video.play();if(p&&p.catch)p.catch(function(){});
@@ -3230,10 +3229,6 @@ select{padding-right:34px}
         else{video.addEventListener('loadedmetadata',nativeEnter,{once:true});}
       }
     }
-    btn.addEventListener('click',function(){
-      suppressAuto=false;
-      enterFullscreen();
-    });
     /* ao sair do player nativo, devolve o playsinline pra folha tocar inline
        e não reentra sozinho enquanto o aparelho seguir deitado */
     video.addEventListener('webkitendfullscreen',function(){
@@ -3271,9 +3266,8 @@ select{padding-right:34px}
   var qLabels=lang==='en'?{q:'Quality',auto:'Automatic · 720p',high:'High · original',light:'Light'}:
     lang==='es'?{q:'Calidad',auto:'Automática · 720p',high:'Alta · original',light:'Ligera'}:
     {q:'Qualidade',auto:'Automática · 720p',high:'Alta · original',light:'Leve'};
-  document.querySelectorAll('[data-fullscreen-for]').forEach(function(fsBtn){
-    var video=document.getElementById(fsBtn.getAttribute('data-fullscreen-for'));
-    if(!video||!video.parentNode)return;
+  document.querySelectorAll('.pf-sheet-still video').forEach(function(video){
+    if(!video.parentNode)return;
     var state={orig:null,mode:'auto',switching:false};
     var wrap=document.createElement('div');wrap.className='sheet-quality';
     var btn=document.createElement('button');btn.type='button';btn.className='glass';
@@ -3289,7 +3283,8 @@ select{padding-right:34px}
       menu.appendChild(opt);
     });
     wrap.appendChild(menu);wrap.appendChild(btn);
-    video.parentNode.appendChild(wrap);
+    var still=video.closest('.pf-sheet-still')||video.parentNode;
+    still.parentNode.insertBefore(wrap,still.nextSibling);
     btn.addEventListener('click',function(e){
       e.stopPropagation();menu.hidden=!menu.hidden;
       btn.setAttribute('aria-expanded',menu.hidden?'false':'true');
