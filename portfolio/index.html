@@ -2076,14 +2076,6 @@ select{padding-right:34px}
 .sheet-quality-menu button{padding:10px 12px;border:0;border-radius:9px;background:none;color:var(--cream);text-align:left;cursor:pointer;font-size:13px}
 .sheet-quality-menu button:hover{background:rgba(255,255,255,.08)}
 .sheet-quality-menu button[aria-checked="true"]{color:var(--gold-soft,#e8c98a)}
-/* tela cheia própria: não depende do giro do sistema no iPhone */
-.pf-sheet-still.atrium-fs{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;z-index:2147483000;background:#000;aspect-ratio:auto}
-.pf-sheet-still.atrium-fs video{width:100%;height:100%;object-fit:contain}
-.pf-sheet-still.atrium-fs .pf-seal{display:none}
-.pf-sheet-still.atrium-fs-rotated{inset:auto;left:50%;top:50%;width:100vh;width:100dvh;height:100vw;transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center}
-.atrium-fs-close{position:absolute;right:14px;top:14px;z-index:5;width:44px;height:44px;display:none;place-items:center;border-radius:50%;color:var(--cream);background:rgba(6,5,4,.52);border:1px solid var(--glass-border);cursor:pointer;font-size:18px;line-height:1;-webkit-backdrop-filter:blur(12px) saturate(150%);backdrop-filter:blur(12px) saturate(150%)}
-.pf-sheet-still.atrium-fs .atrium-fs-close{display:grid}
-.atrium-fs-close:active{transform:scale(.96)}
 .pf-sheet-video{border:0;border-top:1px solid var(--line);padding:18px 0 0;margin-top:26px;background:none}
 .price-note{display:block;margin-top:10px;font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
 </style>
@@ -3190,59 +3182,85 @@ select{padding-right:34px}
   });
   var lang=(document.documentElement.lang||'pt').slice(0,2);
   var label=lang==='en'?'Fullscreen':lang==='es'?'Pantalla completa':'Tela cheia';
-  var closeLabel=lang==='en'?'Close fullscreen':lang==='es'?'Cerrar pantalla completa':'Fechar tela cheia';
+  /* tela cheia NATIVA: no iPhone quem gira é o player do próprio celular.
+     Botão chama webkitEnterFullscreen no <video>; deitar o aparelho com
+     vídeo horizontal tocando entra sozinho, como YouTube/Instagram. */
   document.querySelectorAll('[data-fullscreen-for]').forEach(function(btn){
     btn.setAttribute('aria-label',label);btn.title=label;
     var video=document.getElementById(btn.getAttribute('data-fullscreen-for'));
     if(!video)return;
     var box=video.closest('.pf-sheet-still')||video.parentNode;
-    if(!box)return;
-    var closeBtn=document.createElement('button');
-    closeBtn.type='button';closeBtn.className='atrium-fs-close glass';
-    closeBtn.textContent='\u2715';closeBtn.setAttribute('aria-label',closeLabel);closeBtn.title=closeLabel;
-    box.appendChild(closeBtn);
-    var prevOverflow='';
+    var dialog=video.closest('dialog');
+    var suppressAuto=false; /* saiu da tela cheia na mão: não reentra até ficar em pé de novo */
     function isLandscapeVideo(){
       return video.videoWidth&&video.videoHeight?video.videoWidth>video.videoHeight:true;
     }
-    function updateRotation(){
-      if(!box.classList.contains('atrium-fs'))return;
-      var portraitViewport=window.innerHeight>window.innerWidth;
-      /* vídeo horizontal + aparelho em pé: gira por CSS.
-         Aparelho deitou: sem rotação dupla. Vídeo vertical: nunca gira. */
-      box.classList.toggle('atrium-fs-rotated',isLandscapeVideo()&&portraitViewport);
+    function sheetOpen(){
+      return (!dialog||dialog.open)&&!!video.getAttribute('src');
     }
-    function exitFs(){
-      if(!box.classList.contains('atrium-fs'))return;
-      box.classList.remove('atrium-fs','atrium-fs-rotated');
-      document.documentElement.style.overflow=prevOverflow;
-      window.removeEventListener('resize',updateRotation);
-      window.removeEventListener('orientationchange',updateRotation);
-      document.removeEventListener('keydown',onKey);
+    function nativeEnter(){
+      /* iOS: sem playsinline o Safari aceita o player nativo em tela cheia,
+         que gira com o aparelho. playsinline volta ao sair. */
+      video.removeAttribute('playsinline');
+      video.removeAttribute('webkit-playsinline');
+      try{video.webkitEnterFullscreen();}catch(e){}
     }
-    function onKey(e){if(e.key==='Escape')exitFs();}
-    function enterFs(){
-      prevOverflow=document.documentElement.style.overflow;
-      document.documentElement.style.overflow='hidden';
-      box.classList.add('atrium-fs');
-      updateRotation();
-      window.addEventListener('resize',updateRotation);
-      window.addEventListener('orientationchange',updateRotation);
-      document.addEventListener('keydown',onKey);
+    function enterFullscreen(){
       var p=video.play();if(p&&p.catch)p.catch(function(){});
+      if(typeof video.webkitEnterFullscreen==='function'&&!document.fullscreenEnabled){
+        /* iPhone: player nativo. Precisa de metadados; se ainda não tem,
+           espera carregar e chama (o toque já deu play). */
+        if(video.readyState>=1){nativeEnter();}
+        else{video.addEventListener('loadedmetadata',nativeEnter,{once:true});}
+        return;
+      }
+      var target=box||video;
+      var req=target.requestFullscreen||target.webkitRequestFullscreen;
+      if(req){
+        var r=req.call(target);
+        var lock=function(){
+          if(isLandscapeVideo()&&screen.orientation&&screen.orientation.lock){
+            var l=screen.orientation.lock('landscape');
+            if(l&&l.catch)l.catch(function(){});
+          }
+        };
+        if(r&&r.then)r.then(lock).catch(function(){});else lock();
+      }else if(typeof video.webkitEnterFullscreen==='function'){
+        if(video.readyState>=1){nativeEnter();}
+        else{video.addEventListener('loadedmetadata',nativeEnter,{once:true});}
+      }
     }
     btn.addEventListener('click',function(){
-      if(box.classList.contains('atrium-fs')){exitFs();return;}
-      if(video.readyState>=1){enterFs();}
-      else{
-        video.addEventListener('loadedmetadata',enterFs,{once:true});
-        var p=video.play();if(p&&p.catch)p.catch(function(){});
+      suppressAuto=false;
+      enterFullscreen();
+    });
+    /* ao sair do player nativo, devolve o playsinline pra folha tocar inline
+       e não reentra sozinho enquanto o aparelho seguir deitado */
+    video.addEventListener('webkitendfullscreen',function(){
+      video.setAttribute('playsinline','');
+      suppressAuto=true;
+    });
+    document.addEventListener('fullscreenchange',function(){
+      if(!document.fullscreenElement){
+        suppressAuto=true;
+        if(screen.orientation&&screen.orientation.unlock){
+          try{screen.orientation.unlock();}catch(e){}
+        }
       }
     });
-    closeBtn.addEventListener('click',function(e){e.stopPropagation();exitFs();});
-    /* se a folha fechar com a tela cheia aberta, sai junto */
-    var dialog=box.closest('dialog');
-    if(dialog){dialog.addEventListener('close',exitFs);}
+    /* deitou o celular com vídeo horizontal tocando: tela cheia nativa.
+       Voltou em pé: libera pra próxima vez (o nativo sai sozinho). */
+    function onOrientation(){
+      var landscape=window.innerWidth>window.innerHeight;
+      if(!landscape){suppressAuto=false;return;}
+      if(suppressAuto||video.paused||!isLandscapeVideo()||!sheetOpen())return;
+      if(document.fullscreenElement||video.webkitDisplayingFullscreen)return;
+      enterFullscreen();
+    }
+    window.addEventListener('orientationchange',function(){
+      window.setTimeout(onOrientation,60);
+    });
+    window.addEventListener('resize',onOrientation);
   });
 
   /* seletor de qualidade: abre sempre em 720p (melhor versão web);
