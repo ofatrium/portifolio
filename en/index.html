@@ -2077,6 +2077,14 @@ select{padding-right:34px}
 .sheet-quality-menu button{padding:10px 12px;border:0;border-radius:9px;background:none;color:var(--cream);text-align:left;cursor:pointer;font-size:13px}
 .sheet-quality-menu button:hover{background:rgba(255,255,255,.08)}
 .sheet-quality-menu button[aria-checked="true"]{color:var(--gold-soft,#e8c98a)}
+/* tela cheia própria: não depende do giro do sistema no iPhone */
+.pf-sheet-still.atrium-fs{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;z-index:2147483000;background:#000;aspect-ratio:auto}
+.pf-sheet-still.atrium-fs video{width:100%;height:100%;object-fit:contain}
+.pf-sheet-still.atrium-fs .pf-seal{display:none}
+.pf-sheet-still.atrium-fs-rotated{inset:auto;left:50%;top:50%;width:100vh;width:100dvh;height:100vw;transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center}
+.atrium-fs-close{position:absolute;right:14px;top:14px;z-index:5;width:44px;height:44px;display:none;place-items:center;border-radius:50%;color:var(--cream);background:rgba(6,5,4,.52);border:1px solid var(--glass-border);cursor:pointer;font-size:18px;line-height:1;-webkit-backdrop-filter:blur(12px) saturate(150%);backdrop-filter:blur(12px) saturate(150%)}
+.pf-sheet-still.atrium-fs .atrium-fs-close{display:grid}
+.atrium-fs-close:active{transform:scale(.96)}
 .pf-sheet-video{border:0;border-top:1px solid var(--line);padding:18px 0 0;margin-top:26px;background:none}
 .price-note{display:block;margin-top:10px;font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
 </style>
@@ -3036,41 +3044,59 @@ select{padding-right:34px}
   });
   var lang=(document.documentElement.lang||'pt').slice(0,2);
   var label=lang==='en'?'Fullscreen':lang==='es'?'Pantalla completa':'Tela cheia';
+  var closeLabel=lang==='en'?'Close fullscreen':lang==='es'?'Cerrar pantalla completa':'Fechar tela cheia';
   document.querySelectorAll('[data-fullscreen-for]').forEach(function(btn){
     btn.setAttribute('aria-label',label);btn.title=label;
+    var video=document.getElementById(btn.getAttribute('data-fullscreen-for'));
+    if(!video)return;
+    var box=video.closest('.pf-sheet-still')||video.parentNode;
+    if(!box)return;
+    var closeBtn=document.createElement('button');
+    closeBtn.type='button';closeBtn.className='atrium-fs-close glass';
+    closeBtn.textContent='\u2715';closeBtn.setAttribute('aria-label',closeLabel);closeBtn.title=closeLabel;
+    box.appendChild(closeBtn);
+    var prevOverflow='';
+    function isLandscapeVideo(){
+      return video.videoWidth&&video.videoHeight?video.videoWidth>video.videoHeight:true;
+    }
+    function updateRotation(){
+      if(!box.classList.contains('atrium-fs'))return;
+      var portraitViewport=window.innerHeight>window.innerWidth;
+      /* vídeo horizontal + aparelho em pé: gira por CSS.
+         Aparelho deitou: sem rotação dupla. Vídeo vertical: nunca gira. */
+      box.classList.toggle('atrium-fs-rotated',isLandscapeVideo()&&portraitViewport);
+    }
+    function exitFs(){
+      if(!box.classList.contains('atrium-fs'))return;
+      box.classList.remove('atrium-fs','atrium-fs-rotated');
+      document.documentElement.style.overflow=prevOverflow;
+      window.removeEventListener('resize',updateRotation);
+      window.removeEventListener('orientationchange',updateRotation);
+      document.removeEventListener('keydown',onKey);
+    }
+    function onKey(e){if(e.key==='Escape')exitFs();}
+    function enterFs(){
+      prevOverflow=document.documentElement.style.overflow;
+      document.documentElement.style.overflow='hidden';
+      box.classList.add('atrium-fs');
+      updateRotation();
+      window.addEventListener('resize',updateRotation);
+      window.addEventListener('orientationchange',updateRotation);
+      document.addEventListener('keydown',onKey);
+      var p=video.play();if(p&&p.catch)p.catch(function(){});
+    }
     btn.addEventListener('click',function(){
-      var video=document.getElementById(btn.getAttribute('data-fullscreen-for'));
-      if(!video)return;
-      var isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-      var landscape=video.videoWidth&&video.videoHeight?video.videoWidth>video.videoHeight:true;
-      var lockLandscape=function(){
-        if(!landscape||!screen.orientation||!screen.orientation.lock)return;
-        try{var p=screen.orientation.lock('landscape');if(p&&p.catch)p.catch(function(){});}catch(e){}
-      };
-      var unlockOrientation=function(){
-        if(screen.orientation&&screen.orientation.unlock){try{screen.orientation.unlock();}catch(e){}}
-      };
-      /* iPhone: player nativo do <video>, que gira com o aparelho.
-         Fullscreen no contêiner fica preso em pé no Safari. */
-      var native=function(){
-        var enter=function(){try{video.webkitEnterFullscreen&&video.webkitEnterFullscreen();}catch(e){}};
-        var play=function(){try{var p=video.play();if(p&&p.catch)p.catch(function(){});}catch(e){}};
-        if(video.readyState>=1){play();enter();}
-        else{video.addEventListener('loadedmetadata',function(){play();enter();},{once:true});play();}
-      };
-      if(isIOS||!document.fullscreenEnabled){native();return;}
-      var box=video.closest('.pf-sheet-still')||video;
-      var onFsChange=function(){
-        if(document.fullscreenElement||document.webkitFullscreenElement){lockLandscape();}
-        else{unlockOrientation();document.removeEventListener('fullscreenchange',onFsChange);document.removeEventListener('webkitfullscreenchange',onFsChange);}
-      };
-      document.addEventListener('fullscreenchange',onFsChange);
-      document.addEventListener('webkitfullscreenchange',onFsChange);
-      if(box.requestFullscreen){
-        try{var r=box.requestFullscreen();if(r&&r.then)r.then(lockLandscape).catch(native);else lockLandscape();}catch(e){native();}
-      }else if(box.webkitRequestFullscreen){try{box.webkitRequestFullscreen();lockLandscape();}catch(e){native();}}
-      else native();
+      if(box.classList.contains('atrium-fs')){exitFs();return;}
+      if(video.readyState>=1){enterFs();}
+      else{
+        video.addEventListener('loadedmetadata',enterFs,{once:true});
+        var p=video.play();if(p&&p.catch)p.catch(function(){});
+      }
     });
+    closeBtn.addEventListener('click',function(e){e.stopPropagation();exitFs();});
+    /* se a folha fechar com a tela cheia aberta, sai junto */
+    var dialog=box.closest('dialog');
+    if(dialog){dialog.addEventListener('close',exitFs);}
   });
 
   /* seletor de qualidade: abre sempre em 720p (melhor versão web);
