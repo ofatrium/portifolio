@@ -2064,6 +2064,8 @@ select{padding-right:34px}
 .film .still.reveal.is-in img{transform:scale(1)}
 /* player dentro da folha: poster é a thumb real, controles nativos */
 .pf-sheet-still video{width:100%;height:100%;display:block;background:#000;object-fit:contain}
+.sheet-fullscreen{position:absolute;right:14px;bottom:14px;z-index:3;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:var(--cream);background:rgba(6,5,4,.52);border:1px solid var(--glass-border);cursor:pointer;-webkit-backdrop-filter:blur(12px) saturate(150%);backdrop-filter:blur(12px) saturate(150%)}
+.sheet-fullscreen:active{transform:scale(.96)}
 .pf-sheet-video{border:0;border-top:1px solid var(--line);padding:18px 0 0;margin-top:26px;background:none}
 .price-note{display:block;margin-top:10px;font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
 </style>
@@ -2310,7 +2312,8 @@ select{padding-right:34px}
     <dialog class="pf-sheet" id="pfSheet" aria-labelledby="pfSheetTitle">
       <button class="pf-sheet-close glass" type="button" id="pfSheetClose" aria-label="Cerrar detalle de la pieza">✕</button>
       <div class="pf-sheet-still">
-        <video id="pfSheetVideo" controls preload="none" playsinline></video>
+        <video id="pfSheetVideo" controls preload="auto" playsinline></video>
+        <button class="sheet-fullscreen glass" type="button" data-fullscreen-for="pfSheetVideo" aria-label="Tela cheia"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
         <span class="pf-seal glass" id="pfSheetSeal" hidden></span>
       </div>
       <div class="pf-sheet-body">
@@ -2812,7 +2815,7 @@ select{padding-right:34px}
     var img=card.querySelector('.pf-still img');
     var seal=card.querySelector('.pf-seal');
     var videoId=card.getAttribute('data-video')||'';
-    if(sheetVideo){sheetVideo.poster=img.currentSrc||img.src;sheetVideo.src='/api/video?id='+encodeURIComponent(videoId);}
+    if(sheetVideo){sheetVideo.poster=img.currentSrc||img.src;sheetVideo.preload='auto';sheetVideo.src=window.__atriumFastSrc(videoId);sheetVideo.load();var pp=sheetVideo.play();if(pp&&pp.catch)pp.catch(function(){});}
     if(sheetDrive) sheetDrive.setAttribute('href','https://drive.google.com/file/d/'+videoId+'/view');
     if(seal){sheetSeal.className=seal.className;sheetSeal.innerHTML=seal.innerHTML;sheetSeal.hidden=false;}else{sheetSeal.hidden=true;}
     sheetBrand.textContent=brandOf(card);
@@ -2940,7 +2943,7 @@ select{padding-right:34px}
   function open(film){
     var id=film.getAttribute('data-video');
     var img=film.querySelector('.still img');
-    if(video){video.poster=img?img.currentSrc||img.src:'';video.src='/api/video?id='+encodeURIComponent(id);}
+    if(video){video.poster=img?img.currentSrc||img.src:'';video.preload='auto';video.src=window.__atriumFastSrc(id);video.load();var pp=video.play();if(pp&&pp.catch)pp.catch(function(){});}
     if(drive) drive.setAttribute('href','https://drive.google.com/file/d/'+id+'/view');
     brandEl.textContent=film.getAttribute('data-brand');
     titleEl.textContent=t(film.getAttribute('data-piece'));
@@ -3127,6 +3130,63 @@ select{padding-right:34px}
   // de ser desescondido)
   window.addEventListener('hashchange',function(){window.setTimeout(sweep,450);});
   window.setTimeout(sweep,3000);
+})();
+</script>
+
+<script>
+/* player rápido: versão web otimizada (720p/540p) em vez do original do Drive */
+(function(){
+  var FAST={"1jehLxi3AbDH1pfS5Mwroga5QlZmeF_nP":"1Etxe_1tuB_dLOnU-sbXxpV4quJHfPH1g",
+"1Gbh9PaNkOyD99Iv41HTKZ-UOFZjHEUb7":"1f47YViUva3Amo-z1zm7GsH5BZKJbqpRF",
+"1CCrJmTGxYEG5Z4N-FvFVM0LW58YVvw_x":"1WBjrRL2-cDP_-lYdtVi9HB0hrYmhC6nk",
+"1u7GEsYQ9VXK1G9_bqNn82aDSy5714M54":"1gjFD0I-wnyGbulrPxFqjKfU6v4FC88M6",
+"1ysOOigGUm1V6wtwtHaH1E2-puU1sh1J7":"1pP35hzNrmGHCCjBHfn6Q40HzNri0z_zi",
+"1eIJWuYvwjq50g4gbMSG3zJ8moG_UY8s8":"1e2SVNW3R6QFfocmASVFb2UzIkK3hKCry",
+"1JqPWPtba6G9XoJ8jByjkAaoUwbOZvmjc":"1n_g9VGqKaM95HY_3kaRXriSvbxZ5yc4j",
+"10JJnhOfIJKDadFhXjM9rJXlAd72uMVge":"1563iOQ8cilS2SLGRJkdrWXVRC0yASQCu",
+"1-iwzKFqRSB365xAolHARJ0quTHNpJWVH":"13oRMAZXiOourJ8z6TRRn3QOIol7dJopu",
+"1bjPxk8huPaLV7Og_H0KwEpGrLpxc2xGy":"192CDlQ_xfoIFL2_nvwIQXTOcv_yRU-Ib",
+"1oNcEvl6DoUN2lOMxdtHeESlkEvQd0-4W":"1RT7cTllImgzdlghQjz8H69Yg5mKRX1gV",
+"1SMIUIOrMrrSTKmj9KiSIMfbH0avqj_DW":"1qAFbeBOhXskaMKJYdqwvJAxYO-me5FAX",
+"10iB9DfL159jgB5xic-FKkErRV-kHbo-6":"1AoQjndy5s3gwZRXtY1Xr1HOAEfr6danJ",
+"15_9_fhK5nu1tmkzX3Fbu4ReUL4RH7bRJ":"1_NrZvlekICq1iVopgN4uzXU3GkHi5tp0",
+"121zi8_qvW0al49Kbx38QGQaPD9Pd_IKJ":"1tao_FrfG-XTzEsNgpb8cTcPVM9az5AN6",
+"1EF5lxmUE-AETPqgxdHKg9f3UVvQcSghm":"1xoUmzr750ynquACn9tLuSTYHqz1ZtlW0",
+"1sF6El1sMDOku9zszLBZevi3lIy9F1Cf2":"16HN3eOGmGqYoeB8cljwbxOgfxEAHPUV1"};
+  window.__atriumFastSrc=function(id){
+    var fast=FAST[id]||id;
+    return 'https://drive.usercontent.google.com/download?id='+encodeURIComponent(fast)+'&export=download&confirm=t';
+  };
+  var warmer=null;
+  function warm(id){
+    if(!id||(warmer&&warmer.dataset.id===id))return;
+    if(warmer){warmer.removeAttribute('src');warmer.load();}
+    warmer=document.createElement('video');
+    warmer.dataset.id=id;warmer.muted=true;warmer.playsInline=true;warmer.preload='auto';
+    warmer.src=window.__atriumFastSrc(id);warmer.load();
+  }
+  document.querySelectorAll('.pf-card[data-video],.film[data-video]').forEach(function(el){
+    ['pointerenter','pointerdown','focusin'].forEach(function(ev){
+      el.addEventListener(ev,function(){warm(el.getAttribute('data-video'));},{passive:true});
+    });
+  });
+  var lang=(document.documentElement.lang||'pt').slice(0,2);
+  var label=lang==='en'?'Fullscreen':lang==='es'?'Pantalla completa':'Tela cheia';
+  document.querySelectorAll('[data-fullscreen-for]').forEach(function(btn){
+    btn.setAttribute('aria-label',label);btn.title=label;
+    btn.addEventListener('click',function(){
+      var video=document.getElementById(btn.getAttribute('data-fullscreen-for'));
+      if(!video)return;
+      var isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+      var native=function(){try{video.webkitEnterFullscreen&&video.webkitEnterFullscreen();}catch(e){}};
+      if(isIOS||!document.fullscreenEnabled){native();return;}
+      var box=video.closest('.pf-sheet-still')||video;
+      if(box.requestFullscreen){
+        try{var r=box.requestFullscreen();if(r&&r.catch)r.catch(native);}catch(e){native();}
+      }else if(box.webkitRequestFullscreen){try{box.webkitRequestFullscreen();}catch(e){native();}}
+      else native();
+    });
+  });
 })();
 </script>
 </body>
